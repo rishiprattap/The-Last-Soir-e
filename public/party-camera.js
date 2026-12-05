@@ -1,5 +1,5 @@
 const canvas = document.querySelector('canvas');
-const ctx = canvas.getContext('2d');
+const stillContext = canvas.getContext('2d', {willReadFrequently: true});
 const statusLine = document.querySelector('#status');
 let photo, film = 'Original', frame = 'Instant print', loadId = 0;
 
@@ -12,7 +12,7 @@ function choices(id, values, selected, select) {
     button.onclick = () => {
       for (const item of group.children) item.setAttribute('aria-pressed', String(item === button));
       select(value);
-      render();
+      if (finder.open) drawLive(); else render();
     };
     group.append(button);
   }
@@ -21,18 +21,23 @@ choices('filters', ['Original','Disco pink','Amber flash','Silver grain'], film,
 choices('frames', ['Instant print','Film strip','Star party','None'], frame, value => frame = value);
 
 function render() {
-  if (!photo) return;
-  const w = canvas.width, h = canvas.height;
+  if (photo) drawFrame(stillContext, photo, photo.width, photo.height);
+}
+
+function drawFrame(ctx, source, sourceWidth, sourceHeight) {
+  const w = 900, h = 1080;
+  const ratio = ctx.canvas.width / w;
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   const instant = frame === 'Instant print';
   const x = instant ? 32 : 0, y = instant ? 32 : 0;
   const pw = w - 2*x, ph = instant ? h - 150 : h;
   ctx.fillStyle = '#fff1da';
   ctx.fillRect(0,0,w,h);
-  const scale = Math.max(pw/photo.width, ph/photo.height);
+  const scale = Math.max(pw/sourceWidth, ph/sourceHeight);
   const sw = pw/scale, sh = ph/scale;
-  ctx.drawImage(photo,(photo.width-sw)/2,(photo.height-sh)/2,sw,sh,x,y,pw,ph);
+  ctx.drawImage(source,(sourceWidth-sw)/2,(sourceHeight-sh)/2,sw,sh,x,y,pw,ph);
   if (film !== 'Original') {
-    const pixels = ctx.getImageData(x,y,pw,ph);
+    const pixels = ctx.getImageData(x*ratio,y*ratio,pw*ratio,ph*ratio);
     const d = pixels.data;
     for (let i=0; i<d.length; i+=4) {
       const r=d[i], g=d[i+1], b=d[i+2];
@@ -45,7 +50,7 @@ function render() {
         d[i]=r*1.08+18; d[i+1]=g*.99+8; d[i+2]=b*.8+6;
       }
     }
-    ctx.putImageData(pixels,x,y);
+    ctx.putImageData(pixels,x*ratio,y*ratio);
   }
   if (instant) {
     ctx.fillStyle='#392138'; ctx.font='italic 55px Georgia'; ctx.fillText('The Last Soirée',36,h-45);
@@ -65,10 +70,33 @@ const finder = document.getElementById('finder');
 const video = document.getElementById('live');
 const shutter = document.getElementById('shutter');
 const hint = document.getElementById('camera-status');
+const preview = document.getElementById('viewfinder');
+const previewContext = preview.getContext('2d', {willReadFrequently: true});
+const effects = document.getElementById('effects');
 let session = 0;
+let animation = 0;
+let previousTime = -1;
+
+function drawLive() {
+  if (video.readyState < 2 || !video.videoWidth || !finder.open) return;
+  drawFrame(previewContext, video, video.videoWidth, video.videoHeight);
+}
+
+function animatePreview(time) {
+  if (!finder.open || !video.srcObject) return;
+  if (previousTime < 0 || time - previousTime >= 32) {
+    drawLive();
+    previousTime = time;
+  }
+  animation = requestAnimationFrame(animatePreview);
+}
 
 function closeCamera() {
   session++;
+  cancelAnimationFrame(animation);
+  document.getElementById('editor-effects').append(effects);
+  previewContext.clearRect(0, 0, 900, 1080);
+  render();
   if (video.srcObject) video.srcObject.getTracks().forEach(track => track.stop());
   video.srcObject = null;
   shutter.disabled = true;
@@ -78,6 +106,7 @@ function closeCamera() {
 document.getElementById('shoot').onclick = async () => {
   const attempt = ++session;
   ++loadId;
+  document.getElementById('live-effects').append(effects);
   finder.showModal();
   hint.textContent = 'Allow camera access to take a photo.';
   try {
@@ -91,6 +120,8 @@ document.getElementById('shoot').onclick = async () => {
     video.srcObject = stream;
     await video.play();
     if (attempt !== session) return;
+    previousTime = -1;
+    animatePreview(performance.now());
     shutter.disabled = false;
     hint.textContent = 'Press the shutter to take your photo.';
     shutter.focus();

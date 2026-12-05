@@ -5,11 +5,11 @@
 <div class="print"><canvas width="900" height="1080" aria-label="Photo with your selected filter and frame"></canvas><div id="empty"><b>✧</b><p>Your next shot goes here.</p></div></div>
 <div class="actions"><button id="shoot">Take a photo</button><button id="choose">Choose photo</button></div>
 <p id="camera-error" role="alert"></p>
-<dialog id="finder" aria-label="Party camera viewfinder"><video id="live" playsinline muted autoplay></video>
-<p id="camera-status" role="status"></p><div class="camera-controls"><button id="close-camera">Close</button>
+<dialog id="finder" aria-label="Party camera viewfinder"><video id="live" playsinline muted autoplay></video><canvas id="viewfinder" width="450" height="540" aria-label="Live camera with selected effects"></canvas>
+<p id="camera-status" role="status"></p><div id="live-effects"></div><div class="camera-controls"><button id="close-camera">Close</button>
 <button id="shutter" aria-label="Shutter – take photo" disabled></button></div></dialog>
 <input hidden id="library" type="file" accept="image/*">
-<fieldset><legend>Film filter</legend><div id="filters"></div></fieldset>
+<div id="editor-effects"><div id="effects"><fieldset><legend>Film filter</legend><div id="filters"></div></fieldset>
 <fieldset><legend>Overlay</legend><div id="frames"></div></fieldset>
-<button disabled id="save">Save photo ↓</button><p role="status" id="status">Photos stay on this device. Save each shot to keep it.</p>
+</div></div><button disabled id="save">Save photo ↓</button><p role="status" id="status">Photos stay on this device. Save each shot to keep it.</p>
 </main><script src="/party-camera.js" defer></script></body></html>
