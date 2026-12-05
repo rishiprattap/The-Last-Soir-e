@@ -3,7 +3,42 @@ const stillContext = canvas.getContext('2d', {willReadFrequently: true});
 const statusLine = document.querySelector('#status');
 let photo, film = 'Original', frame = 'Instant print', loadId = 0;
 
-const glasses = {x: 450, y: 440};
+let detector, loadingDetector, liveEyes, stillEyes;
+let lastScan = -Infinity;
+const trackingHint = document.querySelector('.glasses-hint');
+
+async function prepareTracking() {
+  if (!loadingDetector) {
+    trackingHint.textContent = ' · Loading face tracking…';
+    loadingDetector = (async () => {
+      const {FilesetResolver, FaceLandmarker} = await import('/face-tracking/vision_bundle.mjs');
+      const files = await FilesetResolver.forVisionTasks('/face-tracking/wasm');
+      detector = await FaceLandmarker.createFromOptions(files, {
+        baseOptions: {modelAssetPath:'/face-tracking/face_landmarker.task'},
+        runningMode:'IMAGE', numFaces:1
+      });
+    })().catch(() => {
+      loadingDetector = null;
+      trackingHint.textContent = ' · Tracking unavailable. Tap DPS glasses to retry.';
+    });
+  }
+  await loadingDetector;
+  if (detector && film === 'DPS glasses' && !finder.open) render();
+}
+
+function findEyes(source) {
+  if (!detector) return null;
+  try {
+    const points = detector.detect(source).faceLandmarks[0];
+    trackingHint.textContent = points ? ' · Tracking face' : ' · Look toward the camera';
+    if (!points) return null;
+    const center = (a,b) => ({x:(points[a].x+points[b].x)/2, y:(points[a].y+points[b].y)/2});
+    return [center(33,133), center(362,263)];
+  } catch {
+    trackingHint.textContent = ' · Face tracking unavailable';
+    return null;
+  }
+}
 const colorLooks = {
   'Mint film': [0.84, 13, 1.06, 12, 0.96, 9],
   'Blue hour': [0.83, 4, 0.93, 7, 1.16, 18],
@@ -27,11 +62,13 @@ function choices(id, values, selected, select) {
 }
 choices('filters', ['Original','DPS glasses','Disco pink','Amber flash','Silver grain', ...Object.keys(colorLooks)], film, value => {
   film = value;
+  if (film === 'DPS glasses') { lastScan = -Infinity; void prepareTracking(); }
   document.body.classList.toggle('wearing-glasses', value === 'DPS glasses');
 });
 choices('frames', ['Instant print','Film strip','Star party','None'], frame, value => frame = value);
 
 function render() {
+  if (photo && film === 'DPS glasses' && detector && stillEyes === undefined) stillEyes = findEyes(photo);
   if (photo) drawFrame(stillContext, photo, photo.width, photo.height);
 }
 
@@ -66,7 +103,24 @@ function drawFrame(ctx, source, sourceWidth, sourceHeight) {
     }
     ctx.putImageData(pixels,x*ratio,y*ratio);
   }
-  if (film === 'DPS glasses') drawGlasses(ctx);
+  if (film === 'DPS glasses') {
+    const eyes = source === video ? liveEyes : stillEyes;
+    if (eyes) {
+      const [left,right] = eyes.map(point => ({
+        x:x + (point.x*sourceWidth - (sourceWidth-sw)/2)*scale,
+        y:y + (point.y*sourceHeight - (sourceHeight-sh)/2)*scale
+      })).sort((a,b) => a.x-b.x);
+      const dx = right.x-left.x, dy = right.y-left.y;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x,y,pw,ph); ctx.clip();
+      ctx.translate((left.x+right.x)/2,(left.y+right.y)/2);
+      ctx.rotate(Math.atan2(dy,dx));
+      const size = Math.hypot(dx,dy)/192;
+      ctx.scale(size,size);
+      drawGlasses(ctx);
+      ctx.restore();
+    }
+  }
   if (instant) {
     ctx.fillStyle='#392138'; ctx.font='italic 55px Georgia'; ctx.fillText('The Last Soirée',36,h-45);
   } else if (frame === 'Film strip') {
@@ -83,7 +137,6 @@ function drawFrame(ctx, source, sourceWidth, sourceHeight) {
 }
 function drawGlasses(ctx) {
   ctx.save();
-  ctx.translate(glasses.x, glasses.y);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   ctx.strokeStyle = '#f8d27e';
@@ -111,27 +164,6 @@ const shutter = document.getElementById('shutter');
 const hint = document.getElementById('camera-status');
 const preview = document.getElementById('viewfinder');
 const previewContext = preview.getContext('2d', {willReadFrequently: true});
-function placeGlasses(event) {
-  if (film !== 'DPS glasses') return;
-  const bounds = event.currentTarget.getBoundingClientRect();
-  const scale = Math.min(bounds.width/900, bounds.height/1080);
-  if (!scale) return;
-  const x = (event.clientX - bounds.left - (bounds.width - 900*scale)/2)/scale;
-  const y = (event.clientY - bounds.top - (bounds.height - 1080*scale)/2)/scale;
-  glasses.x = Math.min(690,Math.max(210,x));
-  glasses.y = Math.min(880,Math.max(90,y));
-  if (finder.open) drawLive(); else render();
-}
-for (const surface of [preview,canvas]) {
-  surface.addEventListener('pointerdown', event => {
-    if (film !== 'DPS glasses') return;
-    surface.setPointerCapture(event.pointerId);
-    placeGlasses(event);
-  });
-  surface.addEventListener('pointermove', event => {
-    if (surface.hasPointerCapture(event.pointerId)) placeGlasses(event);
-  });
-}
 const effects = document.getElementById('effects');
 const flip = document.getElementById('flip');
 let facing = 'environment';
@@ -141,6 +173,11 @@ let previousTime = -1;
 
 function drawLive() {
   if (video.readyState < 2 || !video.videoWidth || !finder.open) return;
+  const now = performance.now();
+  if (film === 'DPS glasses' && detector && now-lastScan >= 65) {
+    liveEyes = findEyes(video);
+    lastScan = now;
+  }
   drawFrame(previewContext, video, video.videoWidth, video.videoHeight);
 }
 
@@ -168,6 +205,8 @@ function closeCamera() {
 
 async function openCamera(switching = false) {
   const attempt = ++session;
+  liveEyes = null;
+  lastScan = -Infinity;
   const oldTrack = video.srcObject?.getVideoTracks()[0];
   const settings = oldTrack?.getSettings() ?? {};
   const current = settings.facingMode || facing;
@@ -233,6 +272,7 @@ function editPhoto(image) {
   if (finder.open) closeCamera();
   document.body.classList.remove('camera-first');
   photo = image;
+  stillEyes = undefined;
   render();
   document.getElementById('empty').style.display = 'none';
   document.getElementById('save').disabled = false;
