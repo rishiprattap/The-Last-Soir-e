@@ -61,24 +61,93 @@ function render() {
     }
   }
 }
-for (const [buttonId,inputId] of [['shoot','camera'],['choose','library']]) {
-  const input=document.getElementById(inputId);
-  document.getElementById(buttonId).onclick=()=>input.click();
-  input.onchange=async()=>{
-    const file=input.files[0];input.value='';
-    if (!file) return;
-    const attempt=++loadId;
-    const url=URL.createObjectURL(file);
-    try {
-      const img=new Image();img.src=url;await img.decode();
-      if (attempt!==loadId) return;
-      photo=img;render();document.getElementById('empty').style.display='none';
-      document.getElementById('save').disabled=false;
-      statusLine.textContent='Choose a look, then save your shot.';
-    } catch {if(attempt===loadId) statusLine.textContent='Could not open that photo. Try a JPEG or PNG.';}
-    finally {URL.revokeObjectURL(url);}
-  };
+const finder = document.getElementById('finder');
+const video = document.getElementById('live');
+const shutter = document.getElementById('shutter');
+const hint = document.getElementById('camera-status');
+let session = 0;
+
+function closeCamera() {
+  session++;
+  if (video.srcObject) video.srcObject.getTracks().forEach(track => track.stop());
+  video.srcObject = null;
+  shutter.disabled = true;
+  if (finder.open) finder.close();
 }
+
+document.getElementById('shoot').onclick = async () => {
+  const attempt = ++session;
+  ++loadId;
+  finder.showModal();
+  hint.textContent = 'Allow camera access to take a photo.';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false, video: { facingMode: { ideal: 'environment' } }
+    });
+    if (attempt !== session) {
+      stream.getTracks().forEach(track => track.stop());
+      return;
+    }
+    video.srcObject = stream;
+    await video.play();
+    if (attempt !== session) return;
+    shutter.disabled = false;
+    hint.textContent = 'Press the shutter to take your photo.';
+    shutter.focus();
+  } catch (error) {
+    if (attempt !== session) return;
+    closeCamera();
+    statusLine.textContent = error.name === 'NotAllowedError'
+      ? 'Camera access is blocked. Allow it in your browser settings, then tap Take a photo again.'
+      : 'Camera unavailable. Connect a camera or use Choose photo.';
+    document.getElementById('camera-error').textContent = statusLine.textContent;
+  }
+};
+
+function editPhoto(image) {
+  photo = image;
+  render();
+  document.getElementById('empty').style.display = 'none';
+  document.getElementById('save').disabled = false;
+  document.getElementById('camera-error').textContent = '';
+  statusLine.textContent = 'Choose a look, then save your shot.';
+}
+
+shutter.onclick = () => {
+  if (!video.videoWidth || !video.videoHeight) return;
+  const shot = document.createElement('canvas');
+  shot.width = video.videoWidth;
+  shot.height = video.videoHeight;
+  shot.getContext('2d').drawImage(video, 0, 0);
+  closeCamera();
+  editPhoto(shot);
+};
+document.getElementById('close-camera').onclick = closeCamera;
+finder.addEventListener('cancel', event => { event.preventDefault(); closeCamera(); });
+window.addEventListener('pagehide', closeCamera);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && finder.open && video.srcObject) closeCamera();
+});
+
+const input = document.getElementById('library');
+document.getElementById('choose').onclick = () => input.click();
+input.onchange = async () => {
+  const file = input.files[0];
+  input.value = '';
+  if (!file) return;
+  const attempt = ++loadId;
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    if (attempt === loadId) editPhoto(image);
+  } catch {
+    if (attempt === loadId) statusLine.textContent = 'Could not open that photo. Try a JPEG or PNG.';
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+};
 document.getElementById('save').onclick=()=>canvas.toBlob(blob=>{
   if (!blob) {statusLine.textContent='Export failed. Please try again.';return;}
   const url=URL.createObjectURL(blob), link=document.createElement('a');
