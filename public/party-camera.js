@@ -3,7 +3,7 @@ const stillContext = canvas.getContext('2d', {willReadFrequently: true});
 const statusLine = document.querySelector('#status');
 let photo, film = 'Original', frame = 'Instant print', loadId = 0;
 
-let detector, loadingDetector, liveEyes, stillEyes;
+let detector, loadingDetector, liveFace, stillFace;
 let lastScan = -Infinity;
 const trackingHint = document.querySelector('.glasses-hint');
 
@@ -26,14 +26,13 @@ async function prepareTracking() {
   if (detector && film === 'DPS glasses' && !finder.open) render();
 }
 
-function findEyes(source) {
+function findFace(source) {
   if (!detector) return null;
   try {
     const points = detector.detect(source).faceLandmarks[0];
     trackingHint.textContent = points ? ' · Tracking face' : ' · Look toward the camera';
     if (!points) return null;
-    const center = (a,b) => ({x:(points[a].x+points[b].x)/2, y:(points[a].y+points[b].y)/2});
-    return [center(33,133), center(362,263)];
+    return [33,133,362,263,168,127,356,10,152].map(index => points[index]);
   } catch {
     trackingHint.textContent = ' · Face tracking unavailable';
     return null;
@@ -68,7 +67,7 @@ choices('filters', ['Original','DPS glasses','Disco pink','Amber flash','Silver 
 choices('frames', ['Instant print','Film strip','Star party','None'], frame, value => frame = value);
 
 function render() {
-  if (photo && film === 'DPS glasses' && detector && stillEyes === undefined) stillEyes = findEyes(photo);
+  if (photo && film === 'DPS glasses' && detector && stillFace === undefined) stillFace = findFace(photo);
   if (photo) drawFrame(stillContext, photo, photo.width, photo.height);
 }
 
@@ -104,20 +103,16 @@ function drawFrame(ctx, source, sourceWidth, sourceHeight) {
     ctx.putImageData(pixels,x*ratio,y*ratio);
   }
   if (film === 'DPS glasses') {
-    const eyes = source === video ? liveEyes : stillEyes;
-    if (eyes) {
-      const [left,right] = eyes.map(point => ({
-        x:x + (point.x*sourceWidth - (sourceWidth-sw)/2)*scale,
-        y:y + (point.y*sourceHeight - (sourceHeight-sh)/2)*scale
-      })).sort((a,b) => a.x-b.x);
-      const dx = right.x-left.x, dy = right.y-left.y;
+    const face = source === video ? liveFace : stillFace;
+    if (face) {
+      const landmarks = face.map(p => [
+        x + (p.x*sourceWidth - (sourceWidth-sw)/2)*scale,
+        y + (p.y*sourceHeight - (sourceHeight-sh)/2)*scale,
+        p.z*sourceWidth*scale
+      ]);
       ctx.save();
       ctx.beginPath(); ctx.rect(x,y,pw,ph); ctx.clip();
-      ctx.translate((left.x+right.x)/2,(left.y+right.y)/2);
-      ctx.rotate(Math.atan2(dy,dx));
-      const size = Math.hypot(dx,dy)/192;
-      ctx.scale(size,size);
-      drawGlasses(ctx);
+      drawGlasses(ctx, landmarks);
       ctx.restore();
     }
   }
@@ -135,56 +130,78 @@ function drawFrame(ctx, source, sourceWidth, sourceHeight) {
     }
   }
 }
-function drawGlasses(ctx) {
-  ctx.save();
-  const rim = ctx.createLinearGradient(0,-50,0,51);
-  rim.addColorStop(0,'#414043');
-  rim.addColorStop(.13,'#201f21');
-  rim.addColorStop(.7,'#101012');
-  rim.addColorStop(1,'#2c2a2c');
-  const tint = ctx.createLinearGradient(-35,-46,30,46);
-  tint.addColorStop(0,'#272123');
-  tint.addColorStop(.55,'#191516');
-  tint.addColorStop(1,'#201a1a');
-
-  ctx.fillStyle = rim;
-  ctx.beginPath();
-  ctx.moveTo(-25,-30);
-  ctx.quadraticCurveTo(0,-21,25,-30);
-  ctx.lineTo(22,-2);
-  ctx.quadraticCurveTo(0,-16,-22,-2);
-  ctx.closePath();
-  ctx.fill();
-
-  for (const [center,label] of [[-96,'DPS'],[96,'26-27']]) {
-    ctx.save();
-    ctx.translate(center,0);
-    // Mirror the silhouette so both inner corners slope toward the bridge.
-    ctx.save();
-    ctx.scale(center < 0 ? 1 : -1,1);
+// Model coordinates use one unit per 1/192 of the nominal pupil distance.
+function drawGlasses(ctx, [outerL,innerL,innerR,outerR,bridge,templeL,templeR,brow,chin]) {
+  const delta = (a,b) => a.map((v,i) => v-b[i]);
+  const mid = (a,b) => a.map((v,i) => (v+b[i])/2);
+  const unit = v => v.map(n => n/(Math.hypot(...v) || 1));
+  const cross = (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+  const left = mid(outerL,innerL), right = mid(innerR,outerR);
+  const across = unit(delta(right,left));
+  const back = unit(cross(across,delta(chin,brow)));
+  const down = cross(back,across);
+  const pupilWidth = Math.hypot(...delta(right,left));
+  if (pupilWidth < 1) return;
+  const size = pupilWidth/192;
+  const halfWidth = Math.max(174,Math.min(222,Math.hypot(...delta(templeR,templeL))*.51/size));
+  const eyeMid = mid(left,right);
+  // The nose supports the bridge; pupil height keeps the lens centres over the eyes.
+  const origin = [eyeMid[0]*.55+bridge[0]*.45, eyeMid[1]*.8+bridge[1]*.2, bridge[2]];
+  function project(x,y,z) {
+    return origin.map((v,i) => v + size*(across[i]*x + down[i]*y + back[i]*z));
+  }
+  function polygon(points,color) {
     ctx.beginPath();
-    ctx.moveTo(-90,-32);
-    ctx.bezierCurveTo(-87,-51,43,-54,73,-39);
-    ctx.bezierCurveTo(91,-32,91,-16,85,7);
-    ctx.bezierCurveTo(77,42,66,51,39,52);
-    ctx.bezierCurveTo(-9,55,-65,51,-78,41);
-    ctx.bezierCurveTo(-91,32,-96,-7,-90,-32);
-    ctx.closePath();
-    ctx.fillStyle = tint;
-    ctx.fill();
-    ctx.strokeStyle = rim;
-    ctx.lineWidth = 11;
-    ctx.lineJoin = 'round';
-    ctx.stroke();
-    ctx.restore();
-    ctx.fillStyle = '#f4f1ec';
-    ctx.font = '400 34px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label,0,1);
+    points.forEach(([x,y],i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+    ctx.closePath(); ctx.fillStyle=color; ctx.fill();
+  }
+  const surfaces = [];
+  function surface(points,color) {
+    surfaces.push({points,color,depth:points.reduce((s,p)=>s+p[2],0)/points.length});
+  }
+  // The temple pieces extend behind the face. Only the exposed side is visible in profile.
+  for (const side of [-1,1]) {
+    if (side*across[2] > .08) continue;
+    const arm = [[halfWidth-3,-25,20],[halfWidth+6,-24,49],[halfWidth+6,-18,135],
+      [halfWidth+2,-4,155],[halfWidth-1,-8,131],[halfWidth-3,-13,48],[halfWidth-3,-12,20]];
+    polygon(arm.map(([x,y,z])=>project(side*x,y,z)),'#19181a');
+  }
+  const lensCenters = [];
+  for (const side of [-1,1]) {
+    const inner=13, radius=(halfWidth-inner)/2, center=inner+radius;
+    // Wrap each lens back at its outer hinge. Build front bevels and solid rim sidewalls.
+    const lensPoint=(u,v,z)=>project(side*(center+u*radius),v*49,z+(u+1)*10);
+    const contour=(sx,sy,z)=>Array.from({length:48},(_,i)=>{
+      const angle=i*Math.PI/24;
+      const rounded=n=>Math.sign(n)*Math.pow(Math.abs(n),.52);
+      return lensPoint(rounded(Math.cos(angle))*sx, rounded(Math.sin(angle))*sy,z);
+    });
+    const rear=contour(1,1,12), edge=contour(1,1,1), bevel=contour(.96,.94,-2), inside=contour(.89,.79,0);
+    for(let i=0;i<edge.length;i++){
+      const k=(i+1)%edge.length;
+      surface([rear[i],rear[k],edge[k],edge[i]],'#121214');
+      surface([edge[i],edge[k],bevel[k],bevel[i]],i>=24?'#4a484a':'#252426');
+      surface([bevel[i],bevel[k],inside[k],inside[i]],'#222124');
+    }
+    const top=lensPoint(0,-1,0), bottom=lensPoint(0,1,0);
+    const glass=ctx.createLinearGradient(top[0],top[1],bottom[0],bottom[1]);
+    glass.addColorStop(0,'#322d30');glass.addColorStop(.32,'#211d20');glass.addColorStop(1,'#171517');
+    surface(inside,glass);
+    lensCenters.push({side,center,radius});
+  }
+  const bridgeShape=[[-18,-28],[0,-22],[18,-28],[18,-6],[0,-12],[-18,-6]];
+  surface(bridgeShape.map(([x,y])=>project(x,y,-1)),'#242326');
+  surfaces.sort((a,b)=>b.depth-a.depth);
+  for(const item of surfaces) polygon(item.points,item.color);
+  for(const {side,center,radius} of lensCenters) {
+    const p=project(side*center,0,9), px=project(side*center+1,0,9+side*10/radius), py=project(side*center,1,9);
+    ctx.save();
+    ctx.transform(px[0]-p[0],px[1]-p[1],py[0]-p[0],py[1]-p[1],p[0],p[1]);
+    ctx.fillStyle='#f4f1ec';ctx.font='400 32px Arial, sans-serif';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(side<0?'DPS':'26-27',0,1);
     ctx.restore();
   }
-  ctx.restore();
 }
 const finder = document.getElementById('finder');
 const video = document.getElementById('live');
@@ -203,7 +220,7 @@ function drawLive() {
   if (video.readyState < 2 || !video.videoWidth || !finder.open) return;
   const now = performance.now();
   if (film === 'DPS glasses' && detector && now-lastScan >= 65) {
-    liveEyes = findEyes(video);
+    liveFace = findFace(video);
     lastScan = now;
   }
   drawFrame(previewContext, video, video.videoWidth, video.videoHeight);
@@ -233,7 +250,7 @@ function closeCamera() {
 
 async function openCamera(switching = false) {
   const attempt = ++session;
-  liveEyes = null;
+  liveFace = null;
   lastScan = -Infinity;
   const oldTrack = video.srcObject?.getVideoTracks()[0];
   const settings = oldTrack?.getSettings() ?? {};
@@ -300,7 +317,7 @@ function editPhoto(image) {
   if (finder.open) closeCamera();
   document.body.classList.remove('camera-first');
   photo = image;
-  stillEyes = undefined;
+  stillFace = undefined;
   render();
   document.getElementById('empty').style.display = 'none';
   document.getElementById('save').disabled = false;
