@@ -234,6 +234,7 @@ export default function Home() {
         <nav aria-label="Main">
           <button className={screen==="check" ? "selected" : ""} aria-current={screen==="check" ? "page" : undefined} onClick={() => choose("check")}><ScanLine size={17}/> Check in</button>
           <button className={screen==="passes" ? "selected" : ""} aria-current={screen==="passes" ? "page" : undefined} onClick={() => choose("passes")}><List size={17}/> Guest passes</button>
+          <button onClick={() => window.location.assign("/admin/photos")}><ImagePlus size={17}/> Photos</button>
         </nav>
         <form action="/api/session" method="post"><input type="hidden" name="action" value="signout"/><button className="secondary" type="submit">Sign out</button></form>
       </div>
