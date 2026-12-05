@@ -3,6 +3,13 @@ const stillContext = canvas.getContext('2d', {willReadFrequently: true});
 const statusLine = document.querySelector('#status');
 let photo, film = 'Original', frame = 'Instant print', loadId = 0;
 
+const glasses = {x: 450, y: 440};
+const colorLooks = {
+  'Mint film': [0.84, 13, 1.06, 12, 0.96, 9],
+  'Blue hour': [0.83, 4, 0.93, 7, 1.16, 18],
+  'Peach glow': [1.09, 17, 0.94, 13, 0.87, 15],
+  'Faded film': [0.78, 32, 0.77, 30, 0.71, 36],
+};
 function choices(id, values, selected, select) {
   const group = document.getElementById(id);
   for (const value of values) {
@@ -18,7 +25,10 @@ function choices(id, values, selected, select) {
     group.append(button);
   }
 }
-choices('filters', ['Original','Disco pink','Amber flash','Silver grain'], film, value => film = value);
+choices('filters', ['Original','DPS glasses','Disco pink','Amber flash','Silver grain', ...Object.keys(colorLooks)], film, value => {
+  film = value;
+  document.body.classList.toggle('wearing-glasses', value === 'DPS glasses');
+});
 choices('frames', ['Instant print','Film strip','Star party','None'], frame, value => frame = value);
 
 function render() {
@@ -37,12 +47,15 @@ function drawFrame(ctx, source, sourceWidth, sourceHeight) {
   const scale = Math.max(pw/sourceWidth, ph/sourceHeight);
   const sw = pw/scale, sh = ph/scale;
   ctx.drawImage(source,(sourceWidth-sw)/2,(sourceHeight-sh)/2,sw,sh,x,y,pw,ph);
-  if (film !== 'Original') {
+  if (film !== 'Original' && film !== 'DPS glasses') {
+    const tint = colorLooks[film];
     const pixels = ctx.getImageData(x*ratio,y*ratio,pw*ratio,ph*ratio);
     const d = pixels.data;
     for (let i=0; i<d.length; i+=4) {
       const r=d[i], g=d[i+1], b=d[i+2];
-      if (film === 'Silver grain') {
+      if (tint) {
+        d[i] = r*tint[0]+tint[1]; d[i+1] = g*tint[2]+tint[3]; d[i+2] = b*tint[4]+tint[5];
+      } else if (film === 'Silver grain') {
         const gray = .299*r + .587*g + .114*b + ((Math.imul(i >>> 2, 2654435761) >>> 24)/12 - 10);
         d[i]=d[i+1]=d[i+2]=gray;
       } else if (film === 'Disco pink') {
@@ -53,6 +66,7 @@ function drawFrame(ctx, source, sourceWidth, sourceHeight) {
     }
     ctx.putImageData(pixels,x*ratio,y*ratio);
   }
+  if (film === 'DPS glasses') drawGlasses(ctx);
   if (instant) {
     ctx.fillStyle='#392138'; ctx.font='italic 55px Georgia'; ctx.fillText('The Last Soirée',36,h-45);
   } else if (frame === 'Film strip') {
@@ -67,12 +81,57 @@ function drawFrame(ctx, source, sourceWidth, sourceHeight) {
     }
   }
 }
+function drawGlasses(ctx) {
+  ctx.save();
+  ctx.translate(glasses.x, glasses.y);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#f8d27e';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.moveTo(-173,-17); ctx.lineTo(-205,-34);
+  ctx.moveTo(173,-17); ctx.lineTo(205,-34);
+  ctx.moveTo(-16,-9); ctx.quadraticCurveTo(0,-23,16,-9);
+  ctx.stroke();
+  const lens = ctx.createLinearGradient(0,-47,0,47);
+  lens.addColorStop(0,'#366e5d'); lens.addColorStop(.45,'#133b36'); lens.addColorStop(1,'#101e2d');
+  ctx.font = 'bold 39px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const [center, label] of [[-96,'DPS'],[96,'26-27']]) {
+    ctx.fillStyle = lens;
+    ctx.beginPath(); ctx.ellipse(center,0,80,48,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff0ba'; ctx.fillText(label,center,2);
+  }
+  ctx.restore();
+}
 const finder = document.getElementById('finder');
 const video = document.getElementById('live');
 const shutter = document.getElementById('shutter');
 const hint = document.getElementById('camera-status');
 const preview = document.getElementById('viewfinder');
 const previewContext = preview.getContext('2d', {willReadFrequently: true});
+function placeGlasses(event) {
+  if (film !== 'DPS glasses') return;
+  const bounds = event.currentTarget.getBoundingClientRect();
+  const scale = Math.min(bounds.width/900, bounds.height/1080);
+  if (!scale) return;
+  const x = (event.clientX - bounds.left - (bounds.width - 900*scale)/2)/scale;
+  const y = (event.clientY - bounds.top - (bounds.height - 1080*scale)/2)/scale;
+  glasses.x = Math.min(690,Math.max(210,x));
+  glasses.y = Math.min(880,Math.max(90,y));
+  if (finder.open) drawLive(); else render();
+}
+for (const surface of [preview,canvas]) {
+  surface.addEventListener('pointerdown', event => {
+    if (film !== 'DPS glasses') return;
+    surface.setPointerCapture(event.pointerId);
+    placeGlasses(event);
+  });
+  surface.addEventListener('pointermove', event => {
+    if (surface.hasPointerCapture(event.pointerId)) placeGlasses(event);
+  });
+}
 const effects = document.getElementById('effects');
 const flip = document.getElementById('flip');
 let facing = 'environment';

@@ -52,3 +52,14 @@ legend{font-size:12px;margin-bottom:2px}
 #finder> :is(#camera-options,#camera-status,#live-effects,.camera-controls),main> :is(header,.actions,#editor-effects,#save,#uploads,#status){grid-column:2;grid-row:auto}
 main{grid-template-rows:repeat(6,auto)}
 }
+
+#filters,#live-effects #filters{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;padding:5px;min-width:0;max-width:100%}
+#filters button{flex:0 0 66px;scroll-snap-align:center}
+#effects, #effects fieldset, #editor-effects, #live-effects{min-width:0}
+[data-lens=dps]{--swatch:radial-gradient(ellipse at 28% 49%,#0c4537 0 17%,#f9d785 18% 22%,transparent 23%),radial-gradient(ellipse at 72% 49%,#0c4537 0 17%,#f9d785 18% 22%,transparent 23%),linear-gradient(145deg,#8ea69a,#323343)}
+[data-lens=mint]{--swatch:linear-gradient(145deg,#cef2da,#4d957c)}
+[data-lens=blue]{--swatch:linear-gradient(145deg,#c4cde7,#415687)}
+[data-lens=peach]{--swatch:linear-gradient(145deg,#ffe3cd,#e59982)}
+[data-lens=faded]{--swatch:linear-gradient(145deg,#ddcda7,#8c8274)}
+.wearing-glasses :is(#viewfinder,.print canvas){touch-action:none;cursor:crosshair}
+.glasses-hint{display:none}.wearing-glasses .glasses-hint{display:inline;font-weight:400}
