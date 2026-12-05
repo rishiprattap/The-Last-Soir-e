@@ -1,0 +1,18 @@
+*{box-sizing:border-box}body{margin:0;background:#241c2b;color:#fff5e9;font:16px system-ui,sans-serif}main{width:min(100%,540px);margin:auto;padding:22px 20px 40px}header,.actions,fieldset div{display:flex;gap:8px;flex-wrap:wrap}header{align-items:center;justify-content:space-between}a{color:#ffc98e}header span{font:italic 20px Georgia,serif}h1{font:clamp(40px,10vw,60px)/1 Georgia,serif;margin:22px 0 16px}h1 i{color:#ffb7d7}.print{position:relative;background:repeating-linear-gradient(135deg,#503349,#503349 18px,#57364d 18px,#57364d 36px);border:6px solid #f8edda;border-radius:6px;overflow:hidden;width:min(100%,350px);margin:0 auto}canvas{width:100%;height:auto;display:block}#empty{position:absolute;inset:0;display:grid;align-content:center;text-align:center}#empty b{font-size:56px;color:#ffd09b}#empty p{margin:0}.actions{margin:16px 0}.actions button{flex:1}button{font:inherit;color:inherit;background:#392e40;border:1px solid #887687;border-radius:12px;padding:10px 14px;cursor:pointer;min-height:44px}button[aria-pressed=true],#shoot,#save{background:#ffcc8f;color:#251b28;border-color:#ffcc8f}fieldset{padding:0;border:0;margin:16px 0}legend{margin-bottom:7px;font-weight:700}#save{width:100%;font-weight:700}button:disabled{opacity:.45}#status{font-size:14px;color:#e4cedb}button:focus-visible,a:focus-visible{outline:3px solid #a2ece0;outline-offset:2px}
+#camera-error:empty{display:none}
+#finder{width:min(94vw,460px);max-height:94dvh;padding:14px;background:#241c2b;color:#fff5e9;border:2px solid #ffcc8f;border-radius:18px;text-align:center}
+#finder::backdrop{background:rgba(15,10,20,.88)}
+#live{width:100%;height:min(55dvh,490px);object-fit:contain;background:#110d14;border-radius:10px}
+.camera-controls{position:relative;display:flex;align-items:center;justify-content:center}
+#close-camera{position:absolute;left:0}
+#shutter{height:68px;width:68px;border-radius:50%;border:4px solid #fff5e9;background:#ffcc8f;box-shadow:inset 0 0 0 4px #392e40}
+#shutter:active{background:white}
+
+#finder #live{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+#viewfinder{height:min(44dvh,440px);width:auto;max-width:100%;margin:auto;object-fit:contain;background:#110d14}
+#live-effects{text-align:left}
+#live-effects fieldset{margin:8px 0}
+#live-effects fieldset div{display:flex;flex-wrap:nowrap;overflow-x:auto;padding:3px}
+#live-effects button{white-space:nowrap;font-size:14px;padding:6px 10px}
+#finder .camera-controls{position:sticky;bottom:0;background:#241c2b;padding:4px 0}
+#camera-status{margin:7px 0;font-size:14px}

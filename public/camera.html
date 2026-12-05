@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#241c2b"><title>Party camera · The Last Soirée</title><link rel="stylesheet" href="/party-camera.css"><style>body.camera-first main > :not(dialog){display:none}#camera-options{margin:8px 0}#camera-options button{margin:3px}</style></head>
+<body class="camera-first"><main><header><a href="/verify">← Guest passes</a><span>The Last Soirée</span></header>
+<h1>Party <i>camera.</i></h1>
+<div class="print"><canvas width="900" height="1080" aria-label="Photo with your selected filter and frame"></canvas><div id="empty"><b>✧</b><p>Your next shot goes here.</p></div></div>
+<div class="actions"><button id="shoot">Take a photo</button><button id="choose">Choose photo</button></div>
+<p id="camera-error" role="alert"></p>
+<dialog id="finder" aria-label="Party camera viewfinder"><video id="live" playsinline muted autoplay></video><canvas id="viewfinder" width="450" height="540" aria-label="Live camera with selected effects"></canvas>
+<p id="camera-status" role="status"></p><div id="camera-options"><button id="retry" hidden>Enable camera</button><button id="pick-live">Choose photo</button></div><div id="live-effects"></div><div class="camera-controls"><button id="close-camera">Close</button>
+<button id="shutter" aria-label="Shutter – take photo and upload" disabled></button></div></dialog>
+<input hidden id="library" type="file" accept="image/*">
+<div id="editor-effects"><div id="effects"><fieldset><legend>Film filter</legend><div id="filters"></div></fieldset>
+<fieldset><legend>Overlay</legend><div id="frames"></div></fieldset>
+</div></div><div id="uploads" aria-live="polite"></div><button disabled id="save">Save photo ↓</button><p role="status" id="status">Save a copy to your device.</p>
+</main><script src="/party-camera.js" defer></script></body></html>
