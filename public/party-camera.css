@@ -61,5 +61,5 @@ main{grid-template-rows:repeat(6,auto)}
 [data-lens=blue]{--swatch:linear-gradient(145deg,#c4cde7,#415687)}
 [data-lens=peach]{--swatch:linear-gradient(145deg,#ffe3cd,#e59982)}
 [data-lens=faded]{--swatch:linear-gradient(145deg,#ddcda7,#8c8274)}
-.wearing-glasses :is(#viewfinder,.print canvas){touch-action:none;cursor:crosshair}
+
 .glasses-hint{display:none}.wearing-glasses .glasses-hint{display:inline;font-weight:400}
