@@ -197,7 +197,9 @@ function drawGlasses(ctx, [outerL,innerL,innerR,outerR,bridge,templeL,templeR,br
     const p=project(side*center,0,9), px=project(side*center+1,0,9+side*10/radius), py=project(side*center,1,9);
     ctx.save();
     ctx.transform(px[0]-p[0],px[1]-p[1],py[0]-p[0],py[1]-p[1],p[0],p[1]);
-    ctx.fillStyle='#f4f1ec';ctx.font='400 32px Arial, sans-serif';
+    ctx.fillStyle = '#f4f1ec';
+    ctx.font = 'bold 37px "Barlow Condensed", "Arial Narrow", "Helvetica Neue", sans-serif';
+    ctx.scale(0.84, 1);
     ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.fillText(side<0?'DPS':'26-27',0,1);
     ctx.restore();
