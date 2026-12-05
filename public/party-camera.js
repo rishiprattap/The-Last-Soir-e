@@ -103,11 +103,12 @@ function closeCamera() {
   if (finder.open) finder.close();
 }
 
-document.getElementById('shoot').onclick = async () => {
+async function openCamera() {
   const attempt = ++session;
   ++loadId;
   document.getElementById('live-effects').append(effects);
-  finder.showModal();
+  if (!finder.open) finder.showModal();
+  document.getElementById('retry').hidden = true;
   hint.textContent = 'Allow camera access to take a photo.';
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
@@ -127,15 +128,20 @@ document.getElementById('shoot').onclick = async () => {
     shutter.focus();
   } catch (error) {
     if (attempt !== session) return;
-    closeCamera();
-    statusLine.textContent = error.name === 'NotAllowedError'
-      ? 'Camera access is blocked. Allow it in your browser settings, then tap Take a photo again.'
+    if (video.srcObject) video.srcObject.getTracks().forEach(track => track.stop());
+    video.srcObject = null;
+    document.getElementById('retry').hidden = false;
+    hint.textContent = error.name === 'NotAllowedError'
+      ? 'Camera access is blocked. Allow it in your browser settings, then tap Enable camera.'
       : 'Camera unavailable. Connect a camera or use Choose photo.';
-    document.getElementById('camera-error').textContent = statusLine.textContent;
   }
-};
+}
+document.getElementById('shoot').onclick = openCamera;
+document.getElementById('retry').onclick = openCamera;
 
 function editPhoto(image) {
+  if (finder.open) closeCamera();
+  document.body.classList.remove('camera-first');
   photo = image;
   render();
   document.getElementById('empty').style.display = 'none';
@@ -153,14 +159,22 @@ shutter.onclick = () => {
   closeCamera();
   editPhoto(shot);
 };
-document.getElementById('close-camera').onclick = closeCamera;
-finder.addEventListener('cancel', event => { event.preventDefault(); closeCamera(); });
+function leaveFinder() {
+  closeCamera();
+  if (!photo) window.location.assign('/verify');
+}
+document.getElementById('close-camera').onclick = leaveFinder;
+finder.addEventListener('cancel', event => { event.preventDefault(); leaveFinder(); });
 window.addEventListener('pagehide', closeCamera);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && finder.open && video.srcObject) closeCamera();
+  if (document.hidden && finder.open && video.srcObject) {
+    closeCamera();
+    if (!photo) document.body.classList.add('camera-first');
+  } else if (!document.hidden && !finder.open && !photo) openCamera();
 });
 
 const input = document.getElementById('library');
+document.getElementById('pick-live').onclick = () => input.click();
 document.getElementById('choose').onclick = () => input.click();
 input.onchange = async () => {
   const file = input.files[0];
@@ -174,7 +188,7 @@ input.onchange = async () => {
     await image.decode();
     if (attempt === loadId) editPhoto(image);
   } catch {
-    if (attempt === loadId) statusLine.textContent = 'Could not open that photo. Try a JPEG or PNG.';
+    if (attempt === loadId) (finder.open ? hint : statusLine).textContent = 'Could not open that photo. Try a JPEG or PNG.';
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -186,3 +200,5 @@ document.getElementById('save').onclick=()=>canvas.toBlob(blob=>{
   setTimeout(()=>URL.revokeObjectURL(url),60000);
   statusLine.textContent='Photo exported. You can take another shot.';
 },'image/jpeg',.93);
+window.addEventListener('pageshow', event => { if (event.persisted && !photo && !finder.open) openCamera(); });
+openCamera();
