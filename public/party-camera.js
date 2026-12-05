@@ -124,7 +124,7 @@ async function openCamera() {
     previousTime = -1;
     animatePreview(performance.now());
     shutter.disabled = false;
-    hint.textContent = 'Press the shutter to take your photo.';
+    hint.textContent = 'Press the shutter to capture and upload to The Last Soirée.';
     shutter.focus();
   } catch (error) {
     if (attempt !== session) return;
@@ -158,6 +158,7 @@ shutter.onclick = () => {
   shot.getContext('2d').drawImage(video, 0, 0);
   closeCamera();
   editPhoto(shot);
+  uploadCapture();
 };
 function leaveFinder() {
   closeCamera();
@@ -202,3 +203,38 @@ document.getElementById('save').onclick=()=>canvas.toBlob(blob=>{
 },'image/jpeg',.93);
 window.addEventListener('pageshow', event => { if (event.persisted && !photo && !finder.open) openCamera(); });
 openCamera();
+
+function uploadCapture() {
+  const id = crypto.randomUUID();
+  const line = document.createElement('p');
+  const uploads = document.getElementById('uploads');
+  for (const old of uploads.querySelectorAll('[data-complete]')) old.remove();
+  uploads.append(line);
+  line.textContent = 'Uploading photo…';
+  canvas.toBlob(blob => {
+    if (!blob) {
+      line.textContent = 'Could not prepare this photo for upload.';
+      return;
+    }
+    async function send() {
+      line.textContent = 'Uploading photo…';
+      try {
+        const response = await fetch('/api/party-photos', {
+          method: 'POST',
+          headers: {'Content-Type': 'image/jpeg', 'X-Photo-Id': id},
+          body: blob
+        });
+        if (!response.ok) throw new Error('Upload failed');
+        line.dataset.complete = 'true';
+        line.textContent = 'Photo saved to The Last Soirée.';
+      } catch {
+        line.textContent = 'Photo upload failed. ';
+        const retry = document.createElement('button');
+        retry.textContent = 'Retry upload';
+        retry.onclick = send;
+        line.append(retry);
+      }
+    }
+    void send();
+  }, 'image/jpeg', .86);
+}
