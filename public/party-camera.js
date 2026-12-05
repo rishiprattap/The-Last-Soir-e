@@ -8,6 +8,7 @@ function choices(id, values, selected, select) {
   for (const value of values) {
     const button = document.createElement('button');
     button.textContent = value;
+    if (id === 'filters') button.dataset.lens = value.split(' ')[0].toLowerCase();
     button.setAttribute('aria-pressed', String(value === selected));
     button.onclick = () => {
       for (const item of group.children) item.setAttribute('aria-pressed', String(item === button));
@@ -73,6 +74,8 @@ const hint = document.getElementById('camera-status');
 const preview = document.getElementById('viewfinder');
 const previewContext = preview.getContext('2d', {willReadFrequently: true});
 const effects = document.getElementById('effects');
+const flip = document.getElementById('flip');
+let facing = 'environment';
 let session = 0;
 let animation = 0;
 let previousTime = -1;
@@ -100,31 +103,58 @@ function closeCamera() {
   if (video.srcObject) video.srcObject.getTracks().forEach(track => track.stop());
   video.srcObject = null;
   shutter.disabled = true;
+  flip.disabled = true;
   if (finder.open) finder.close();
 }
 
-async function openCamera() {
+async function openCamera(switching = false) {
   const attempt = ++session;
+  const oldTrack = video.srcObject?.getVideoTracks()[0];
+  const settings = oldTrack?.getSettings() ?? {};
+  const current = settings.facingMode || facing;
+  const target = switching && current === 'environment' ? 'user' : switching ? 'environment' : facing;
+  cancelAnimationFrame(animation);
+  video.srcObject?.getTracks().forEach(track => track.stop());
+  video.srcObject = null;
+  shutter.disabled = flip.disabled = true;
   ++loadId;
   document.getElementById('live-effects').append(effects);
   if (!finder.open) finder.showModal();
   document.getElementById('retry').hidden = true;
   hint.textContent = 'Allow camera access to take a photo.';
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: false, video: { facingMode: { ideal: 'environment' } }
-    });
+    const media = navigator.mediaDevices;
+    const acquire = video => media.getUserMedia({audio: false, video});
+    let stream;
+    let changed = true;
+    try {
+      stream = await acquire({facingMode: switching ? {exact: target} : {ideal: target}});
+    } catch (error) {
+      if (!switching || attempt !== session || error.name === 'NotAllowedError') throw error;
+      const devices = await media.enumerateDevices();
+      if (attempt !== session) return;
+      const alternate = devices.find(d => d.kind === 'videoinput' && settings.deviceId && d.deviceId !== settings.deviceId);
+      if (alternate) {
+        try { stream = await acquire({deviceId: {exact: alternate.deviceId}}); } catch {}
+      }
+      if (!stream && attempt === session) {
+        changed = false;
+        stream = await acquire({facingMode: {ideal: current}});
+      }
+      if (!stream) return;
+    }
     if (attempt !== session) {
       stream.getTracks().forEach(track => track.stop());
       return;
     }
+    facing = stream.getVideoTracks()[0].getSettings().facingMode || (changed ? target : current);
     video.srcObject = stream;
     await video.play();
     if (attempt !== session) return;
     previousTime = -1;
     animatePreview(performance.now());
-    shutter.disabled = false;
-    hint.textContent = 'Press the shutter to capture and upload to The Last Soirée.';
+    shutter.disabled = flip.disabled = false;
+    hint.textContent = changed ? 'Shutter captures and uploads your photo.' : 'Only one camera available. Shutter captures and uploads.';
     shutter.focus();
   } catch (error) {
     if (attempt !== session) return;
@@ -136,8 +166,9 @@ async function openCamera() {
       : 'Camera unavailable. Connect a camera or use Choose photo.';
   }
 }
-document.getElementById('shoot').onclick = openCamera;
-document.getElementById('retry').onclick = openCamera;
+flip.onclick = () => openCamera(true);
+document.getElementById('shoot').onclick = () => openCamera();
+document.getElementById('retry').onclick = () => openCamera();
 
 function editPhoto(image) {
   if (finder.open) closeCamera();
