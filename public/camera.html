@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#241c2b"><title>Party camera · The Last Soirée</title><link rel="stylesheet" href="/party-camera.css"></head>
+<body><main><header><a href="/verify">← Guest passes</a><span>The Last Soirée</span></header>
+<h1>Party <i>camera.</i></h1>
+<div class="print"><canvas width="900" height="1080" aria-label="Photo with your selected filter and frame"></canvas><div id="empty"><b>✧</b><p>Your next shot goes here.</p></div></div>
+<div class="actions"><button id="shoot">Take a photo</button><button id="choose">Choose photo</button></div>
+<input hidden id="camera" type="file" accept="image/*" capture="environment"><input hidden id="library" type="file" accept="image/*">
+<fieldset><legend>Film filter</legend><div id="filters"></div></fieldset>
+<fieldset><legend>Overlay</legend><div id="frames"></div></fieldset>
+<button disabled id="save">Save photo ↓</button><p role="status" id="status">Photos stay on this device. Save each shot to keep it.</p>
+</main><script src="/party-camera.js" defer></script></body></html>

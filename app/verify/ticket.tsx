@@ -122,6 +122,7 @@ export default function VerifyTicket() {
           <input ref={file} type="file" accept="image/*" onChange={upload} hidden/>
         </div>
       </section>
+      <section className="card verify-card"><div><h2>Party camera</h2><p>Take a shot, pick a film filter and save your souvenir.</p></div><div className="verify-actions"><a className="primary" href="/camera.html">Open party camera</a></div></section>
     </main>
   </div>;
 }
