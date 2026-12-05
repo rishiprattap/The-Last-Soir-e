@@ -137,24 +137,52 @@ function drawFrame(ctx, source, sourceWidth, sourceHeight) {
 }
 function drawGlasses(ctx) {
   ctx.save();
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = '#f8d27e';
-  ctx.lineWidth = 8;
+  const rim = ctx.createLinearGradient(0,-50,0,51);
+  rim.addColorStop(0,'#414043');
+  rim.addColorStop(.13,'#201f21');
+  rim.addColorStop(.7,'#101012');
+  rim.addColorStop(1,'#2c2a2c');
+  const tint = ctx.createLinearGradient(-35,-46,30,46);
+  tint.addColorStop(0,'#272123');
+  tint.addColorStop(.55,'#191516');
+  tint.addColorStop(1,'#201a1a');
+
+  ctx.fillStyle = rim;
   ctx.beginPath();
-  ctx.moveTo(-173,-17); ctx.lineTo(-205,-34);
-  ctx.moveTo(173,-17); ctx.lineTo(205,-34);
-  ctx.moveTo(-16,-9); ctx.quadraticCurveTo(0,-23,16,-9);
-  ctx.stroke();
-  const lens = ctx.createLinearGradient(0,-47,0,47);
-  lens.addColorStop(0,'#366e5d'); lens.addColorStop(.45,'#133b36'); lens.addColorStop(1,'#101e2d');
-  ctx.font = 'bold 39px Georgia, serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  for (const [center, label] of [[-96,'DPS'],[96,'26-27']]) {
-    ctx.fillStyle = lens;
-    ctx.beginPath(); ctx.ellipse(center,0,80,48,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#fff0ba'; ctx.fillText(label,center,2);
+  ctx.moveTo(-25,-30);
+  ctx.quadraticCurveTo(0,-21,25,-30);
+  ctx.lineTo(22,-2);
+  ctx.quadraticCurveTo(0,-16,-22,-2);
+  ctx.closePath();
+  ctx.fill();
+
+  for (const [center,label] of [[-96,'DPS'],[96,'26-27']]) {
+    ctx.save();
+    ctx.translate(center,0);
+    // Mirror the silhouette so both inner corners slope toward the bridge.
+    ctx.save();
+    ctx.scale(center < 0 ? 1 : -1,1);
+    ctx.beginPath();
+    ctx.moveTo(-90,-32);
+    ctx.bezierCurveTo(-87,-51,43,-54,73,-39);
+    ctx.bezierCurveTo(91,-32,91,-16,85,7);
+    ctx.bezierCurveTo(77,42,66,51,39,52);
+    ctx.bezierCurveTo(-9,55,-65,51,-78,41);
+    ctx.bezierCurveTo(-91,32,-96,-7,-90,-32);
+    ctx.closePath();
+    ctx.fillStyle = tint;
+    ctx.fill();
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 11;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = '#f4f1ec';
+    ctx.font = '400 34px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label,0,1);
+    ctx.restore();
   }
   ctx.restore();
 }
