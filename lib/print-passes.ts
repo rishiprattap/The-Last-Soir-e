@@ -9,7 +9,7 @@ const qrSize = 26 * mm;
 const qrMid = 148.5 * mm;
 const scale = 2040 / ticketWidth;
 
-export const ticketsPerSheet = 5;
+export const ticketsPerSheet = 4;
 
 export function download(href: string, filename: string) {
   const link = document.createElement("a");
@@ -82,7 +82,7 @@ export async function downloadPrintSheet(passes: PrintablePass[]) {
   const background = await pdf.embedPng(await image.arrayBuffer());
   const [pageWidth,pageHeight] = PageSizes.A4;
   const rows = ticketsPerSheet;
-  // Exact A4: 210 mm wide, five 59.4 mm rows. Independent scaling fills
+  // Exact A4: 210 mm wide, four 74.25 mm rows. Independent scaling fills
   // each row with the original artwork; QR remains square and vector sharp.
   const width = pageWidth;
   const height = pageHeight / rows;
