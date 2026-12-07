@@ -124,9 +124,19 @@ export async function downloadPrintSheet(passes: PrintablePass[]) {
 
 
     }
+    // Draw seams last so both neighbouring backgrounds stay below the guide.
+    // A partial page also gets a guide below its last occupied row.
+    for (let row = 1; row <= Math.min(group.length, rows - 1); row++) {
+      const seamY = pageHeight - row * height;
+      page.drawLine({
+        start:{x:0,y:seamY}, end:{x:pageWidth,y:seamY},
+        thickness:.6, color:rgb(.68,.64,.58), dashArray:[4,4],
+      });
+    }
   }
   const bytes = await pdf.save();
   const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], {type:"application/pdf"}));
   download(url,"The-Last-Soiree-Print-Passes.pdf");
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+
