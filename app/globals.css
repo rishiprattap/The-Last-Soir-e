@@ -139,7 +139,7 @@ footer span:first-child{display:flex;align-items:center;gap:6px}
 .guest-list li > input[type=checkbox] { grid-area:select; margin:0; }
 .guest-list .guest-name { grid-area:guest; min-width:0; }
 .guest-list li > .tag { grid-area:status; justify-self:start; }
-.guest-list .guest-actions { grid-area:actions; grid-column:auto; justify-content:flex-end; }
+.guest-list .guest-actions { grid-area:actions; justify-content:flex-end; }
 @media(max-width:1000px) {
   .guest-list li { grid-template-columns:24px minmax(0,1fr) auto; grid-template-areas:"select guest status" ". actions actions"; gap:12px; }
   .guest-list .guest-actions { justify-content:flex-start; }
