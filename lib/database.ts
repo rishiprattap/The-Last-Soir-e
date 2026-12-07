@@ -34,3 +34,13 @@ export async function withPassCapacity<T>(action: (client: PoolClient) => Promis
     client.release(discard);
   }
 }
+
+let passSchema: Promise<unknown> | undefined;
+// Vercel does not run npm start. Apply the additive migration before the first
+// authenticated pass request, and retry if the database was unavailable.
+export async function ensurePassSchema() {
+  passSchema ??= database().query(
+    "ALTER TABLE passes ADD COLUMN IF NOT EXISTS pass_type text NOT NULL DEFAULT 'Normal' CHECK (pass_type IN ('Normal', 'VIP'))"
+  ).catch(error => { passSchema = undefined; throw error; });
+  await passSchema;
+}

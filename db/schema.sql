@@ -6,3 +6,7 @@ CREATE TABLE IF NOT EXISTS passes (
   admitted_at timestamptz,
   cancelled_at timestamptz
 );
+
+-- Additive migration: retain every existing ID, token and check-in timestamp.
+ALTER TABLE passes ADD COLUMN IF NOT EXISTS pass_type text NOT NULL DEFAULT 'Normal'
+  CHECK (pass_type IN ('Normal', 'VIP'));

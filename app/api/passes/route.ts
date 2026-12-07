@@ -1,16 +1,17 @@
 import { isOrganizer } from "../../organizer";
-import { database, withPassCapacity } from "../../../lib/database";
+import { database, withPassCapacity, ensurePassSchema } from "../../../lib/database";
 import { readToken } from "../../../lib/pass-code";
 
 export const dynamic = "force-dynamic";
 const capacity = 50;
-const fields = 'id, name, token, created_at AS "createdAt", admitted_at AS "admittedAt", cancelled_at AS "cancelledAt"';
+const fields = 'id, name, token, pass_type AS "passType", created_at AS "createdAt", admitted_at AS "admittedAt", cancelled_at AS "cancelledAt"';
 const respond = (payload: object, status = 200) =>
   Response.json(payload, { status, headers: { "Cache-Control": "no-store" } });
 
 export async function GET() {
   if (!(await isOrganizer())) return respond({ error: "Organizer access is required." }, 403);
   try {
+    await ensurePassSchema();
     const { rows } = await database().query(`SELECT ${fields} FROM passes ORDER BY id`);
     return respond({ passes: rows, capacity });
   } catch {
@@ -34,6 +35,7 @@ export async function POST(request: Request) {
   }
 
   try {
+    await ensurePassSchema();
     const db = database();
     if (body.action === "issue") {
       const names = Array.isArray(body.names) ? body.names : [body.name];
@@ -41,10 +43,12 @@ export async function POST(request: Request) {
         typeof name !== "string" || !name.trim() || name.trim().length > 80 || /[\r\n\0]/.test(name)
       )) return respond({ error: "Enter 1–50 guest names, each up to 80 characters." }, 400);
 
-      const records = names.map(name => ({name: name.trim(), token: "DPSB1-" + crypto.randomUUID()}));
+      const passType = body.passType ?? "Normal";
+      if (passType !== "Normal" && passType !== "VIP") return respond({error:"Choose Normal or VIP."},400);
+      const records = names.map(name => ({name: name.trim(), token: "DPSB1-" + crypto.randomUUID(), pass_type: passType}));
       const { rows } = await withPassCapacity(client => client.query(
-        `INSERT INTO passes (name, token, created_at)
-         SELECT name, token, now() FROM jsonb_to_recordset($1::jsonb) AS ticket(name text, token text)
+        `INSERT INTO passes (name, token, pass_type, created_at)
+         SELECT name, token, pass_type, now() FROM jsonb_to_recordset($1::jsonb) AS ticket(name text, token text, pass_type text)
          WHERE (SELECT count(*) FROM passes WHERE cancelled_at IS NULL) + $2 <= $3
          RETURNING ${fields}`,
         [JSON.stringify(records), records.length, capacity],

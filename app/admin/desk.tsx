@@ -7,7 +7,7 @@ import { decode, decodeFile } from "../../lib/qr-image";
 import { passNumber, readQr, ticketLink } from "../../lib/pass-code";
 import { download, downloadPrintSheet, downloadTicket, ticketsPerSheet } from "../../lib/print-passes";
 
-type Pass = { id: number; name: string; token: string; createdAt: string; admittedAt: string | null; cancelledAt: string | null };
+type Pass = { id: number; name: string; token: string; passType: "Normal" | "VIP"; createdAt: string; admittedAt: string | null; cancelledAt: string | null };
 type Result = { pass: Pass | null; admittedNow?: boolean; code: string };
 type Screen = "check" | "passes";
 const timestamp = (date: string) => new Intl.DateTimeFormat("en-IN", {timeZone:"Asia/Kolkata", hour:"numeric", minute:"2-digit", hour12:true}).format(new Date(date));
@@ -26,8 +26,8 @@ function exportList(passes: Pass[]) {
     const safe = /^\s*[=+\-@]/.test(value) ? "'" + value : value;
     return '"' + safe.replaceAll('"', '""') + '"';
   };
-  const rows = passes.map(p => [passNumber(p.id),p.name,stateOf(p),p.admittedAt ? timestamp(p.admittedAt) : ""].map(escape).join(","));
-  const url = URL.createObjectURL(new Blob(["\uFEFFPass,Guest,Status,Check-in time (IST)\r\n", rows.join("\r\n")], {type:"text/csv;charset=utf-8"}));
+  const rows = passes.map(p => [passNumber(p.id),p.name,p.passType ?? "Normal",stateOf(p),p.admittedAt ? timestamp(p.admittedAt) : ""].map(escape).join(","));
+  const url = URL.createObjectURL(new Blob(["\uFEFFPass,Guest,Type,Status,Check-in time (IST)\r\n", rows.join("\r\n")], {type:"text/csv;charset=utf-8"}));
   download(url, "DPSB-Door-List.csv");
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -40,6 +40,8 @@ export default function Home() {
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
   const [name,setName] = useState("");
+  const [passType,setPassType] = useState<"Normal" | "VIP">("Normal");
+  const [selected,setSelected] = useState<number[]>([]);
   const [query,setQuery] = useState("");
   const [result,setResult] = useState<Result | null>(null);
   const [busy,setBusy] = useState(false);
@@ -57,6 +59,7 @@ export default function Home() {
     try {
       const data = await api<{ passes: Pass[] }>();
       setPasses(data.passes);
+      setSelected(ids => ids.filter(id => data.passes.some(p => p.id === id && !p.cancelledAt)));
       setLoadError("");
     } catch (err) {
       setLoadError((err as Error).message);
@@ -162,7 +165,7 @@ export default function Home() {
     setNotice("");
     setError("");
     try {
-      const {passes: issued} = await api<{passes:Pass[]}>({action:"issue",names});
+      const {passes: issued} = await api<{passes:Pass[]}>({action:"issue",names,passType});
       setName("");
       setIssueOpen(false);
       setNotice(issued.length === 1 ? passNumber(issued[0].id) + " issued for " + issued[0].name + "." : issued.length + " passes issued.");
@@ -199,7 +202,9 @@ export default function Home() {
     setPrinting(true);
     try {
       const {passes: current} = await api<{passes:Pass[]}>();
-      await downloadPrintSheet(current.filter(pass => !pass.cancelledAt));
+      const chosen = current.filter(pass => !pass.cancelledAt && selected.includes(pass.id));
+      if (!chosen.length) throw new Error("Select at least one active pass to print.");
+      await downloadPrintSheet(chosen);
     } catch(err) {
       setError((err as Error).message);
     } finally { setPrinting(false); }
@@ -295,9 +300,11 @@ export default function Home() {
       </div> : <section className="card register">
         <div className="register-header">
           <div className="card-heading"><span className="small-icon"><Ticket size={21}/></span><div><h2>Pass register</h2><p>{active.length} of 50 active passes issued · {ticketsPerSheet} tickets per A4 page</p></div></div>
-          <div className="register-actions"><button className="secondary" disabled={loading || !!loadError || !active.length || printing} onClick={() => void printPasses()}><Download size={17}/> {printing ? "Preparing PDF…" : "Download print PDF"}</button><button className="secondary" disabled={loading || !!loadError} onClick={() => exportList(active)}><Download size={17}/> Export door list</button><button className="primary" disabled={active.length>=50 || !!loadError} onClick={() => setIssueOpen(value => !value)}><Plus size={18}/> Add guests</button></div>
+          <div className="register-actions"><button className="secondary" disabled={loading || !!loadError || !selected.length || printing} onClick={() => void printPasses()}><Download size={17}/> {printing ? "Preparing PDF…" : `Print selected (${selected.length})`}</button><button className="secondary" disabled={loading || !!loadError} onClick={() => exportList(active)}><Download size={17}/> Export door list</button><button className="primary" disabled={active.length>=50 || !!loadError} onClick={() => setIssueOpen(value => !value)}><Plus size={18}/> Add guests</button></div>
         </div>
         {issueOpen && <form className="issue-form" onSubmit={issue}>
+          <label htmlFor="pass-type">Pass type</label>
+          <select id="pass-type" value={passType} onChange={e => setPassType(e.target.value as "Normal" | "VIP")}><option>Normal</option><option>VIP</option></select>
           <label htmlFor="guest-name">Guest names</label>
           <textarea id="guest-name" autoFocus required maxLength={4100} rows={5} value={name}
             onChange={e => setName(e.target.value)} placeholder={"Enter one name per line"}/>
@@ -306,9 +313,11 @@ export default function Home() {
         {error && <div className="alert" role="alert"><CircleAlert size={18}/> {error}</div>}
         {notice && <div className="alert success" role="status"><Check size={18}/> {notice}</div>}
         {confirmation && <div className="confirm" role="group" aria-label="Confirm cancellation"><p>Cancel <strong>{passNumber(confirmation.id)}</strong> for {confirmation.name}?</p><div><button className="secondary" onClick={() => setConfirmation(null)}>Keep pass</button><button className="danger" disabled={busy} onClick={() => void updatePass(confirmation)}>Cancel pass</button></div></div>}
+        <div className="print-selection"><strong aria-live="polite">{selected.length} passes selected</strong><button className="secondary" disabled={loading || !!loadError || printing} onClick={() => setSelected(active.map(p => p.id))}>Select all active</button><button className="secondary" disabled={!selected.length || printing} onClick={() => setSelected([])}>Clear selection</button><small>A4 portrait · five full-width passes per page · print at 100% / actual size</small></div>
         <div className="input-wrap list-search"><Search size={17}/><input aria-label="Search passes" placeholder="Search by guest name or pass ID" value={query} onChange={e => setQuery(e.target.value)}/></div>
         {filtered.length ? <ul className="guest-list">{filtered.map(pass => <li key={pass.id}>
-          <div className="guest-name"><strong>{pass.name}</strong><small>{passNumber(pass.id)}</small></div>
+          <input type="checkbox" aria-label={`Print ${pass.name} (${passNumber(pass.id)})`} disabled={!!pass.cancelledAt || printing} checked={!pass.cancelledAt && selected.includes(pass.id)} onChange={e => setSelected(ids => e.target.checked ? [...ids,pass.id] : ids.filter(id => id !== pass.id))}/>
+          <div className="guest-name"><strong>{pass.name}</strong><small>{passNumber(pass.id)} · {pass.passType ?? "Normal"}</small></div>
           <span className={"tag "+(pass.cancelledAt ? "cancelled" : pass.admittedAt ? "checked" : "ready")}>{stateOf(pass)}</span>
           <div className="guest-actions">
             {!pass.cancelledAt && <><button className="secondary" onClick={() => void saveTicket(pass)}><Download size={16}/> Ticket</button><button className="secondary" onClick={() => void copyLink(pass)}><Link2 size={16}/> Copy link</button></>}

@@ -129,3 +129,8 @@ footer span:first-child{display:flex;align-items:center;gap:6px}
 .verified-identity div{min-width:0}
 .verified-identity dt{color:var(--muted);font-size:.875rem}
 .verified-identity dd{margin:3px 0 0;font-weight:700;overflow-wrap:anywhere}
+
+.print-selection { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin:18px 0; }
+.print-selection small { color:var(--muted); }
+.guest-list input[type=checkbox] { width:20px; height:20px; accent-color:#b68c55; flex-shrink:0; }
+.issue-form select { padding:10px; background:#211c19; color:#f8e8d4; border:1px solid #77604a; border-radius:8px; }
