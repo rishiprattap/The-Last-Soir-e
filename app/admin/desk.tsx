@@ -49,6 +49,7 @@ export default function Home() {
   const [opening,setOpening] = useState(false);
   const [issueOpen,setIssueOpen] = useState(false);
   const [printing,setPrinting] = useState(false);
+  const [editing,setEditing] = useState<{id:number;name:string;passType:"Normal" | "VIP"} | null>(null);
   const [confirmation,setConfirmation] = useState<Pass | null>(null);
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
@@ -170,6 +171,22 @@ export default function Home() {
       setIssueOpen(false);
       setNotice(issued.length === 1 ? passNumber(issued[0].id) + " issued for " + issued[0].name + "." : issued.length + " passes issued.");
       await refresh();
+    } catch(err) { setError((err as Error).message); }
+    finally { setBusy(false); }
+  }
+
+  async function saveDetails(event: FormEvent) {
+    event.preventDefault();
+    if (!editing) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const {pass} = await api<{pass:Pass}>({action:"edit",...editing});
+      setPasses(current => current.map(p => p.id === pass.id ? pass : p));
+      setResult(current => current?.pass?.id === pass.id ? {...current,pass} : current);
+      setEditing(null);
+      setNotice("Guest details saved. Download the ticket again to show the updated details.");
     } catch(err) { setError((err as Error).message); }
     finally { setBusy(false); }
   }
@@ -312,6 +329,14 @@ export default function Home() {
         </form>}
         {error && <div className="alert" role="alert"><CircleAlert size={18}/> {error}</div>}
         {notice && <div className="alert success" role="status"><Check size={18}/> {notice}</div>}
+        {editing && <form className="issue-form" onSubmit={saveDetails} aria-label="Edit guest details">
+          <label htmlFor="edit-guest-name">Guest name</label>
+          <input id="edit-guest-name" autoFocus required maxLength={80} value={editing.name} disabled={busy} onChange={e => setEditing({...editing,name:e.target.value})}/>
+          <label htmlFor="edit-pass-type">Pass type</label>
+          <select id="edit-pass-type" value={editing.passType} disabled={busy} onChange={e => setEditing({...editing,passType:e.target.value as "Normal" | "VIP"})}><option>Normal</option><option>VIP</option></select>
+          <button className="primary" type="submit" disabled={busy || !editing.name.trim()}>{busy ? "Saving…" : "Save changes"}</button>
+          <button className="secondary" type="button" disabled={busy} onClick={() => setEditing(null)}>Cancel edit</button>
+        </form>}
         {confirmation && <div className="confirm" role="group" aria-label="Confirm cancellation"><p>Cancel <strong>{passNumber(confirmation.id)}</strong> for {confirmation.name}?</p><div><button className="secondary" onClick={() => setConfirmation(null)}>Keep pass</button><button className="danger" disabled={busy} onClick={() => void updatePass(confirmation)}>Cancel pass</button></div></div>}
         <div className="print-selection"><strong aria-live="polite">{selected.length} passes selected</strong><button className="secondary" disabled={loading || !!loadError || printing} onClick={() => setSelected(active.map(p => p.id))}>Select all active</button><button className="secondary" disabled={!selected.length || printing} onClick={() => setSelected([])}>Clear selection</button><small>A4 portrait · five full-width passes per page · print at 100% / actual size</small></div>
         <div className="input-wrap list-search"><Search size={17}/><input aria-label="Search passes" placeholder="Search by guest name or pass ID" value={query} onChange={e => setQuery(e.target.value)}/></div>
@@ -320,6 +345,7 @@ export default function Home() {
           <div className="guest-name"><strong>{pass.name}</strong><small>{passNumber(pass.id)} · {pass.passType ?? "Normal"}</small></div>
           <span className={"tag "+(pass.cancelledAt ? "cancelled" : pass.admittedAt ? "checked" : "ready")}>{stateOf(pass)}</span>
           <div className="guest-actions">
+            <button className="secondary" disabled={busy} onClick={() => {setEditing({id:pass.id,name:pass.name,passType:pass.passType ?? "Normal"});setError("");setNotice("");}}>Edit</button>
             {!pass.cancelledAt && <><button className="secondary" onClick={() => void saveTicket(pass)}><Download size={16}/> Ticket</button><button className="secondary" onClick={() => void copyLink(pass)}><Link2 size={16}/> Copy link</button></>}
             {pass.cancelledAt ? <button className="text-button" disabled={busy || active.length>=50} onClick={() => void updatePass(pass)}>Restore</button> :
               !pass.admittedAt && <button className="text-button" disabled={busy} onClick={() => setConfirmation(pass)}>Cancel</button>}

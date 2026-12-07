@@ -57,6 +57,22 @@ export async function POST(request: Request) {
         respond({ error: "That list would exceed 50 active passes. Submit only the remaining number of guests." }, 409);
     }
 
+    if (body.action === "edit") {
+      if (typeof body.id !== "number" || !Number.isSafeInteger(body.id) || body.id < 1 || body.id > 2147483647) {
+        return respond({error:"Invalid pass number."},400);
+      }
+      if (typeof body.name !== "string" || !body.name.trim() || body.name.trim().length > 80 || /[\r\n\0]/.test(body.name)) {
+        return respond({error:"Enter a guest name up to 80 characters."},400);
+      }
+      if (body.passType !== "Normal" && body.passType !== "VIP") return respond({error:"Choose Normal or VIP."},400);
+      // Only guest details change: the QR token, serial and entry status stay intact.
+      const {rows} = await db.query(
+        `UPDATE passes SET name = $1, pass_type = $2 WHERE id = $3 RETURNING ${fields}`,
+        [body.name.trim(),body.passType,body.id],
+      );
+      return rows.length ? respond({pass:rows[0]}) : respond({error:"Pass not found."},404);
+    }
+
     if (body.action === "check" || body.action === "admit") {
       const token = readToken(body.code);
       if (!token) return respond({ pass: null });

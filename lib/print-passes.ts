@@ -36,7 +36,7 @@ function dynamicText(pass: PrintablePass) {
   context.fillText(pass.name, 22 * scale, 94, 900);
   context.font = "bold 32px system-ui, sans-serif";
   context.fillStyle = pass.passType === "VIP" ? "#ffd584" : "#f8e8d4";
-  context.fillText((pass.passType ?? "Normal").toUpperCase() + " PASS", 1100, 94);
+  if (pass.passType === "VIP") context.fillText("VIP PASS", 1100, 94);
   context.font = "36px monospace";
   context.textAlign = "center";
   context.fillText(passNumber(pass.id), qrMid * scale, 23);
