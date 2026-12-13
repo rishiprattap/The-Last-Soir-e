@@ -100,7 +100,7 @@ export default function VerifyTicket() {
           <p className="eyebrow"><span/> DPSB AFTER PARTY</p>
           <h1>The Last <i>Soirée.</i></h1>
           <p className="hero-copy">One last evening before the next chapter.</p>
-          <div className="event"><span><CalendarDays size={16}/> 28 December</span><span><MapPin size={16}/> Studio XO, Kanpur</span></div>
+          <div className="event"><span><CalendarDays size={16}/> 29th December</span><span><MapPin size={16}/> Studio XO, Kanpur</span></div>
         </div>
       </section>
       <section className="card verify-card" aria-live="polite">
