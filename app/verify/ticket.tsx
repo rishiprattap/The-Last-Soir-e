@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
-import { BadgeCheck, CalendarDays, CircleAlert, ImagePlus, MapPin, QrCode, ShieldCheck, Sparkles } from "lucide-react";
+import { BadgeCheck, CalendarDays, CircleAlert, Clock3, ImagePlus, MapPin, QrCode, ShieldCheck, Sparkles } from "lucide-react";
 import { readQr, readToken } from "../../lib/pass-code";
 import type { TicketVerification } from "../../lib/pass-code";
 import { decodeFile } from "../../lib/qr-image";
@@ -100,7 +100,7 @@ export default function VerifyTicket() {
           <p className="eyebrow"><span/> DPSB AFTER PARTY</p>
           <h1>The Last <i>Soirée.</i></h1>
           <p className="hero-copy">One last evening before the next chapter.</p>
-          <div className="event"><span><CalendarDays size={16}/> 29th December</span><span><MapPin size={16}/> Studio XO, Kanpur</span></div>
+          <div className="event"><span><CalendarDays size={16}/> 29<sup>th</sup> December</span><span><Clock3 size={16}/> 7 PM to 10 PM</span><span><MapPin size={16}/> Studio XO, Kanpur</span></div>
         </div>
       </section>
       <section className="card verify-card" aria-live="polite">
@@ -126,3 +126,4 @@ export default function VerifyTicket() {
     </main>
   </div>;
 }
+

@@ -43,6 +43,30 @@ function dynamicText(pass: PrintablePass) {
   return canvas;
 }
 
+function eventDetails() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 2040;
+  canvas.height = 720;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Your browser cannot generate the ticket.");
+  context.beginPath();
+  context.roundRect(80, 443, 1020, 72, 10);
+  context.fillStyle = "#110e13";
+  context.fill();
+  context.strokeStyle = "#845b3a";
+  context.lineWidth = 2;
+  context.stroke();
+  context.fillStyle = "#e0c6af";
+  context.font = "bold 24px Arial, sans-serif";
+  context.fillText("29", 99, 482);
+  const dateWidth = context.measureText("29").width;
+  context.font = "bold 14px Arial, sans-serif";
+  context.fillText("th", 99 + dateWidth - 4, 469);
+  context.font = "bold 24px Arial, sans-serif";
+  context.fillText(" DECEMBER · 7 PM TO 10 PM · STUDIO XO, KANPUR", 99 + dateWidth + 18, 482);
+  return canvas;
+}
+
 export async function downloadTicket(pass: PrintablePass) {
   const background = new Image();
   background.src = "/ticket-background.png";
@@ -53,6 +77,7 @@ export async function downloadTicket(pass: PrintablePass) {
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Your browser cannot generate the ticket.");
   context.drawImage(background,0,0,canvas.width,canvas.height);
+  context.drawImage(eventDetails(),0,0);
   context.drawImage(dynamicText(pass),0,550);
   const qr = makeQr(pass);
   const count = qr.getModuleCount();
@@ -80,6 +105,7 @@ export async function downloadPrintSheet(passes: PrintablePass[]) {
   const pdf = await PDFDocument.create();
   pdf.setTitle("The Last Soirée | Printable passes");
   const background = await pdf.embedPng(await image.arrayBuffer());
+  const eventOverlay = await pdf.embedPng(eventDetails().toDataURL("image/png"));
   const [pageWidth,pageHeight] = PageSizes.A4;
   const rows = ticketsPerSheet;
   // Exact A4: 210 mm wide, four 74.25 mm rows. Independent scaling fills
@@ -96,6 +122,7 @@ export async function downloadPrintSheet(passes: PrintablePass[]) {
     for (const [row, pass] of group.entries()) {
       const y = pageTop - (row+1)*height;
       page.drawImage(background,{x,y,width,height});
+      page.drawImage(eventOverlay,{x,y,width,height});
       const text = await pdf.embedPng(dynamicText(pass).toDataURL("image/png"));
       page.drawImage(text,{x,y:y+(720-550-168)/scale*verticalScale,width,height:168/scale*verticalScale});
 
@@ -139,4 +166,5 @@ export async function downloadPrintSheet(passes: PrintablePass[]) {
   download(url,"The-Last-Soiree-Print-Passes.pdf");
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+
 

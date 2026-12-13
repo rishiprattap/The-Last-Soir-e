@@ -268,7 +268,7 @@ export default function Home() {
           <p className="eyebrow"><span/> ENTRANCE MANAGEMENT</p>
           <h1>{screen === "check" ? <>Pass <i>check-in.</i></> : <>Guest <i>passes.</i></>}</h1>
           <p className="hero-copy">{screen === "check" ? "Verify tickets and welcome guests at the door." : "Issue and manage your printed and digital passes."}</p>
-          <div className="event"><span><CalendarDays size={16}/> 29th December</span><span><MapPin size={16}/> Studio XO, Kanpur</span></div>
+          <div className="event"><span><CalendarDays size={16}/> 29<sup>th</sup> December</span><span><Clock3 size={16}/> 7 PM to 10 PM</span><span><MapPin size={16}/> Studio XO, Kanpur</span></div>
         </div>
       </section>
       {loadError && <div className="alert" role="alert"><CircleAlert size={18}/> {loadError} <button className="text-button" onClick={() => void refresh()}>Retry</button></div>}
@@ -356,3 +356,4 @@ export default function Home() {
     </main>
   </>;
 }
+
