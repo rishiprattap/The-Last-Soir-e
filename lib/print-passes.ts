@@ -53,9 +53,17 @@ function eventDetails() {
   if (!context) throw new Error("Your browser cannot generate the ticket.");
   context.fillStyle = "#0e0d11";
   context.fillRect(144, 454, 59, 40);
+  context.fillRect(202, 454, 244, 40);
   context.fillStyle = "#ddc0a9";
   context.font = "bold 17px Arial, sans-serif";
   context.fillText("th", 145, 469);
+  context.fillStyle = "#dfc3ae";
+  context.font = "bold 32px Arial, sans-serif";
+  let x = 180;
+  for (const character of "DECEMBER /") {
+    context.fillText(character, x, 486);
+    x += context.measureText(character).width + 5;
+  }
   return canvas;
 }
 
