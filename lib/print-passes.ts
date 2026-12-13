@@ -40,6 +40,8 @@ function dynamicText(pass: PrintablePass) {
   context.font = "36px monospace";
   context.textAlign = "center";
   context.fillText(passNumber(pass.id), qrMid * scale, 23);
+  context.font = "bold 22px system-ui, sans-serif";
+  context.fillText("7 PM to 10 PM", qrMid * scale, 64);
   return canvas;
 }
 
@@ -49,21 +51,11 @@ function eventDetails() {
   canvas.height = 720;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Your browser cannot generate the ticket.");
-  context.beginPath();
-  context.roundRect(80, 443, 1020, 72, 10);
-  context.fillStyle = "#110e13";
-  context.fill();
-  context.strokeStyle = "#845b3a";
-  context.lineWidth = 2;
-  context.stroke();
-  context.fillStyle = "#e0c6af";
-  context.font = "bold 24px Arial, sans-serif";
-  context.fillText("29", 99, 482);
-  const dateWidth = context.measureText("29").width;
-  context.font = "bold 14px Arial, sans-serif";
-  context.fillText("th", 99 + dateWidth - 4, 469);
-  context.font = "bold 24px Arial, sans-serif";
-  context.fillText(" DECEMBER · 7 PM TO 10 PM · STUDIO XO, KANPUR", 99 + dateWidth + 18, 482);
+  context.fillStyle = "#0e0d11";
+  context.fillRect(144, 454, 59, 40);
+  context.fillStyle = "#ddc0a9";
+  context.font = "bold 17px Arial, sans-serif";
+  context.fillText("th", 145, 469);
   return canvas;
 }
 
